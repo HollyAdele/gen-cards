@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gen Cards</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, practical, family-table calm
+IDEA: a card table - printed sheets of white cards laid on a deep green cloth
+PICTURE: the live 3x3 print sheet itself, front or back, large
+COLOUR and TYPE: deep table green ground for the sheet, paper white, teal accent; Roboto (the cards' own letters)
+LAYOUT: modest title, 3 steps, then sheet (left) + card editor (right); stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#f3f2ee,#141716);--ink:light-dark(#1d2220,#e7ebe9);--soft:light-dark(#5b6461,#a3aeaa);--panel:light-dark(#ffffff,#1d2221);--line:light-dark(#d9dcd6,#323a38);--table:light-dark(#22413a,#0f2420);--acc:light-dark(#0d6e6e,#5cc6bd);--accInk:light-dark(#ffffff,#08201d);--tint:light-dark(#e4f0ee,#16302c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:500;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding-bottom:8px}
+.top h1{font-size:clamp(32px,5vw,46px);letter-spacing:-.01em}
+.top p{margin:8px 0 0;color:var(--soft);max-width:62ch}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;display:flex;flex-direction:column;gap:8px}
+.step b{font-weight:500;font-size:17px}
+.step .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--tint);color:var(--acc);font-size:14px;margin-right:8px}
+.step small{color:var(--soft);font-size:14px;line-height:1.45}
+.bm{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;padding:10px 16px;border-radius:10px;background:var(--acc);color:var(--accInk);text-decoration:none;font-weight:500;cursor:grab;min-height:44px}
+.btn{min-height:44px;padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.btn.main{background:var(--acc);color:var(--accInk);border-color:transparent;font-weight:500}
+.btn:disabled{opacity:.55;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:12px;text-align:center;color:var(--soft);font-size:14px;transition:background .15s,border-color .15s}
+.drop.on,body.dragging .drop{background:var(--tint);border-color:var(--acc);color:var(--ink)}
+@media(max-width:820px){.steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band top"><div class="wrap">
+<h1>Gen Cards</h1>
+<p>Ancestor cards straight from your FamilySearch tree: 9 to a page, fronts and backs lined up for two-sided printing.</p>
+<div class="steps">
+<div class="step">
+<b><span class="n">1</span>Add the bookmark</b>
+<a class="bm" id="bm" href="#" draggable="true" title="Drag me to your bookmarks bar">&#9733; Gen Cards</a>
+<small>Drag the green button onto your bookmarks bar (once). In Safari: press <em>Copy code</em>, bookmark any page, then edit that bookmark and paste the code as its address.</small>
+<div class="row"><button class="btn" id="copyBm">Copy code</button><span id="copyMsg" class="small" aria-live="polite"></span></div>
+</div>
+<div class="step">
+<b><span class="n">2</span>Use it on FamilySearch</b>
+<small>Sign in at familysearch.org and click the <em>Gen Cards</em> bookmark. Type your ancestors' IDs (your own ID fills in by itself) and press <em>Make cards</em>. A file is saved to your Downloads.</small>
+<small>Works on any FamilySearch page. The person you're viewing is filled in for you.</small>
+</div>
+<div class="step">
+<b><span class="n">3</span>Drop the file here</b>
+<label class="drop" id="drop">Drop the <em>…-gen-cards.json</em> file here<br>or <u>choose it</u><input type="file" id="file" accept=".json,application/json" hidden></label>
+<small id="loadMsg" aria-live="polite">You can also open a saved <em>edits</em> file to keep working.</small>
+</div>
+</div>
+</div></header>
+
+<style>
+.work{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px;align-items:start}
+.table{background:var(--table);border-radius:18px;padding:18px;position:sticky;top:12px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.tab{min-height:40px;padding:6px 16px;border-radius:99px;border:0;background:rgba(255,255,255,.12);color:#e9f2ef}
+.tab[aria-pressed=true]{background:#fff;color:#12302a;font-weight:500}
+.tabs .sp{flex:1}
+.sheet{display:block;width:100%;height:auto;background:#fff;border-radius:3px;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:pointer;aspect-ratio:680/880}
+.hint{color:#cfe1dc;font-size:13px;margin:10px 2px 0}
+.dl{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.dl .btn{background:#fff;color:#12302a;border:0}
+.dl .btn.main{background:#7fe0d4;color:#06221e}
+.sample{display:inline-block;font-size:13px;color:#12302a;background:#ffe8a3;border-radius:6px;padding:2px 8px}
+@media(max-width:900px){.work{grid-template-columns:minmax(0,1fr)}.table{position:static}}
+</style>
+<main class="band" style="padding-top:8px"><div class="wrap work">
+<section class="table" aria-label="Print sheet">
+<div class="tabs">
+<button class="tab" id="tFront" aria-pressed="true">Fronts</button>
+<button class="tab" id="tBack" aria-pressed="false">Backs</button>
+<span class="sp"></span>
+<span id="pages" class="tabs" style="margin:0"></span>
+</div>
+<canvas class="sheet" id="sheet" width="816" height="1056" aria-label="Preview of the printed page"></canvas>
+<p class="hint" id="sheetHint">Click a card to edit it. Backs are mirrored left-to-right so each lands behind its front.</p>
+<div class="dl">
+<button class="btn main" id="dlPdf">Download print file (.pdf)</button>
+<button class="btn" id="dlZip">Everything (.zip)</button>
+<button class="btn" id="dlJson">Save edits (.json)</button>
+</div>
+<p class="hint" id="dlMsg" aria-live="polite">Print at 100% / Actual size. The PDF alternates front, back: print two-sided, flip on long edge. The zip adds PNGs and Figma-ready SVGs.</p>
+</section>
+
+<style>
+.list h2{font-size:24px;margin-bottom:4px}
+.list .sub{color:var(--soft);font-size:14px;margin:0 0 12px}
+details.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:10px}
+details.card[open]{border-color:var(--acc)}
+details.card summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;min-height:48px}
+details.card summary::-webkit-details-marker{display:none}
+.num{flex:none;width:28px;height:28px;border-radius:8px;background:var(--tint);color:var(--acc);display:grid;place-items:center;font-size:14px}
+.nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yrs{color:var(--soft);font-size:14px;white-space:nowrap}
+.ic{flex:none;width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:transparent;display:grid;place-items:center;font-size:15px}
+.fields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px 10px;padding:4px 14px 16px}
+.f{display:flex;flex-direction:column;gap:3px;grid-column:span 6}
+.f.s2{grid-column:span 2}.f.s3{grid-column:span 3}
+.f>span{font-size:13px;color:var(--soft)}
+.f input,.f textarea,.f select{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);font-size:16px;min-height:42px}
+.f textarea{resize:vertical;min-height:64px;line-height:1.4}
+.src{font-size:12px;color:var(--soft)}
+.f .btn{padding:8px 12px}
+.empty{color:var(--soft);padding:20px;border:1px dashed var(--line);border-radius:12px;text-align:center}
+@media(max-width:520px){.f.s2,.f.s3{grid-column:span 6}}
+</style>
+<section class="list" aria-label="Edit cards">
+<h2>Your cards <span id="sampleTag" class="sample" hidden>Sample cards</span></h2>
+<p class="sub" id="listSub">Change any words here and the sheet redraws. Use "/" to split first names from the surname.</p>
+<div id="cards"></div>
+<div class="row" style="margin-top:6px"><button class="btn" id="undo" hidden>Undo</button></div>
+</section>
+</div></main>
+
+<script>
+{
+/* ================= assets (filled in by the build) ================= */
+const PH = { male: "ph-man.jpg", female: "ph-woman.png" };
+let BOOKMARKLET = "";
+const SAMPLE = [{"pid":"SAMP-001","name":"Charles Andrew Lamoreaux","given":"Charles Andrew","surname":"Lamoreaux","gender":"male","facts":[{"type":"Birth","date":"1855-02-10","formal":"+1855-02-10","place":"Bradford, Pennsylvania, United States","value":null},{"type":"Residence","date":"1880","formal":"+1880","place":"Omaha, Douglas, Nebraska, United States","value":null},{"type":"Occupation","date":null,"formal":null,"place":null,"value":"Railroad switchman"},{"type":"Occupation","date":null,"formal":null,"place":null,"value":"Cook"},{"type":"Marriage","date":"1878","formal":"+1878","place":"Omaha, Douglas, Nebraska, United States","value":null},{"type":"Death","date":"1928-01-05","formal":"+1928-01-05","place":"Omaha, Douglas, Nebraska, United States","value":null}],"father":{"given":"Thomas","surname":"Lamoreaux"},"mother":{"given":"Sarah","surname":"Cease"},"spouse":{"name":"Olive Ann Ramsey"},"child":{"name":"Maude Lamoreaux"},"children":[{},{}]},{"pid":"SAMP-002","name":"Olive Ann Ramsey","given":"Olive Ann","surname":"Ramsey","gender":"female","facts":[{"type":"Birth","date":"1856-03-01","formal":"+1856-03-01","place":"Galesburg, Knox, Illinois, United States","value":null},{"type":"Residence","date":"1870","formal":"+1870","place":"Saint Joseph, Buchanan, Missouri, United States","value":null},{"type":"Marriage","date":"1878","formal":"+1878","place":"Omaha, Douglas, Nebraska, United States","value":null},{"type":"Death","date":"1949-05-02","formal":"+1949-05-02","place":"Omaha, Douglas, Nebraska, United States","value":null},{"type":"LifeSketch","date":null,"formal":null,"place":null,"value":"Olive Ann Ramsey was born in Illinois in 1856. She lost her sight in 1946 and spent her days listening to the radio."}],"father":{"given":"Charles","surname":"Ramsey"},"mother":{"given":"Eliza","surname":"Hatfield"},"spouse":{"name":"Charles Andrew Lamoreaux"},"child":{"name":"Maude Lamoreaux"},"children":[{},{}]},{"pid":"SAMP-003","name":"Henry John Hughes","given":"Henry John","surname":"Hughes","gender":"male","facts":[{"type":"Birth","date":"1853-06-01","formal":"+1853-06-01","place":"Chester, Cheshire, England","value":null},{"type":"Immigration","date":"1869","formal":"+1869","place":"New York, New York, United States","value":null},{"type":"Residence","date":"1875","formal":"+1875","place":"Columbus, Franklin, Ohio, United States","value":null},{"type":"Residence","date":"1885","formal":"+1885","place":"Iowa, United States","value":null},{"type":"Death","date":"1933-02-01","formal":"+1933-02-01","place":"Omaha, Douglas, Nebraska, United States","value":null}],"spouse":{"name":"Viola Ellen Richards"},"child":{"name":"Walter James Hughes"},"children":[{}]}];
+
+/* ================= geometry (card = 200 x 280 units = 2.5 x 3.5 in) ================= */
+const CW = 200, CH = 280, PAGE_W = 680, PAGE_H = 880, OX = 40, OY = 20, EXPORT_K = 3.75;
+const INK = "#222222", LABEL = "#444444", GREY = "#7d7d7d", RULE = "#bebebe", OUTLINE = "#afafaf", FRAME = "#b5b5b5";
+const PHOTO_BOX = [8, 26, 192, 148], PHOTO_IN = [9, 27, 191, 147];
+const INFO_SIZES = [8.8, 8.2, 7.6], INFO_W = 178, PLACE_W = 178;
+
+/* ================= text measuring ================= */
+const mctx = document.createElement("canvas").getContext("2d");
+const tw = (t, size, it) => { mctx.font = (it ? "italic " : "") + size * 10 + "px Roboto"; return mctx.measureText(t).width / 10; };
+function wrap(text, size, width) {
+const words = String(text).split(/\s+/).filter(Boolean), lines = [];
+let cur = "";
+for (const w of words) {
+const t = cur ? cur + " " + w : w;
+if (tw(t, size) <= width || !cur) cur = t; else { lines.push(cur); cur = w; }
+}
+if (cur) lines.push(cur);
+return lines;
+}
+const fitsLines = (t, sizes, w, n) => sizes.some(s => wrap(t, s, w).length <= n);
+function fitBlock(text, opts, width) {
+for (const [s, n] of opts) { const l = wrap(text, s, width); if (l.length <= n) return [s, l]; }
+const [s, n] = opts[opts.length - 1];
+const l = wrap(text, s, width).slice(0, n);
+while (l.length && tw(l[l.length - 1] + "…", s) > width) l[l.length - 1] = l[l.length - 1].includes(" ") ? l[l.length - 1].replace(/\s+\S+$/, "") : l[l.length - 1].slice(0, -1);
+l[l.length - 1] = l[l.length - 1].replace(/[ >,]+$/, "") + "…";
+return [s, l];
+}
+function fitSize(t, maxW, start, min) { let s = start; while (s > min && tw(t, s) > maxW) s -= 0.25; return s; }
+
+/* ================= places, dates ================= */
+const US = new Set(["united states", "united states of america", "usa", "u.s.a.", "us"]);
+const parts = o => String(o || "").split(",").map(s => s.trim()).filter(Boolean);
+function shortPlace(o) { let p = parts(o); if (!p.length) return ""; if (US.has(p[p.length - 1].toLowerCase())) { p = p.slice(0, -1); if (!p.length) return "United States"; } return p.length === 1 ? p[0] : p[0] + ", " + p[p.length - 1]; }
+function regionOf(o) { let p = parts(o); if (!p.length) return ""; if (US.has(p[p.length - 1].toLowerCase())) { p = p.slice(0, -1); return p.length ? p[p.length - 1] : "United States"; } return p[p.length - 1]; }
+const yearOf = v => { const m = String(v || "").match(/(\d{4})/); return m ? +m[1] : null; };
+function fullDate(formal) { const m = String(formal || "").match(/^[+-]?(\d{4})-(\d{2})-(\d{2})/); return m ? [+m[1], +m[2], +m[3]] : null; }
+const ORDER = ["Birth", "Christening", "Baptism", "Residence", "Census", "Emigration", "Immigration", "Naturalization", "Marriage", "MilitaryService", "Occupation", "Death", "Burial"];
+const LIVED = new Set(["Birth", "Christening", "Baptism", "Residence", "Census", "Emigration", "Immigration", "Naturalization", "Marriage", "MilitaryService", "Death", "Burial"]);
+function collectPlaces(facts, disp) {
+let items = [];
+facts.forEach((f, i) => {
+if (!LIVED.has(f.type) || !f.place) return;
+let y = f.year;
+if (y == null) y = /Birth|Christening|Baptism/.test(f.type) ? -1 : /Death|Burial/.test(f.type) ? 1e6 : 1e5;
+items.push([y, ORDER.indexOf(f.type), i, f.type, f.place]);
+});
+if (!items.length && disp) { if (disp.birthPlace) items.push([0, 0, 0, "Birth", disp.birthPlace]); if (disp.deathPlace) items.push([1, 0, 0, "Death", disp.deathPlace]); }
+items.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+const hasDeath = items.some(x => x[3] === "Death"), seen = new Set(), out = [];
+for (const x of items) { if (x[3] === "Burial" && hasDeath) continue; const k = shortPlace(x[4]).toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(x[4]); } }
+return out;
+}
+
+/* ================= the Information fact ================= */
+const YEAR_EVENTS = {1776:"the Declaration of Independence was signed",1787:"the U.S. Constitution was written",1789:"George Washington became the first U.S. President",1803:"the Louisiana Purchase doubled the size of the U.S.",1804:"Lewis and Clark set out to explore the West",1807:"Robert Fulton's steamboat began service on the Hudson",1812:"the War of 1812 began",1815:"Napoleon was defeated at Waterloo",1825:"the Erie Canal opened",1830:"the Church of Jesus Christ was organized",1844:"the first long-distance telegraph message was sent",1846:"the Mexican-American War began",1847:"the first pioneers entered the Salt Lake Valley",1848:"gold was discovered in California",1851:"London's Crystal Palace held the Great Exhibition",1859:"Darwin published On the Origin of Species",1860:"the Pony Express began carrying mail",1861:"the American Civil War began",1863:"Lincoln gave the Gettysburg Address",1865:"the Civil War ended and Lincoln was assassinated",1867:"the U.S. bought Alaska from Russia",1869:"the transcontinental railroad was completed in Utah",1871:"the Great Chicago Fire burned much of the city",1872:"Yellowstone became the world's first national park",1873:"Levi Strauss patented riveted blue jeans",1876:"Alexander Graham Bell patented the telephone",1877:"Thomas Edison invented the phonograph",1879:"Edison demonstrated his light bulb",1883:"the Brooklyn Bridge opened",1886:"the Statue of Liberty was dedicated",1889:"the Eiffel Tower was completed",1891:"basketball was invented",1893:"the Salt Lake Temple was dedicated",1896:"Utah became a state and the modern Olympics began",1898:"the Spanish-American War was fought",1903:"the Wright brothers made the first airplane flight",1906:"an earthquake destroyed much of San Francisco",1908:"Ford introduced the Model T",1912:"the Titanic sank",1914:"World War I began and the Panama Canal opened",1918:"World War I ended",1920:"U.S. women won the right to vote",1927:"Charles Lindbergh flew solo across the Atlantic",1929:"the stock market crashed",1933:"Prohibition ended in the U.S.",1935:"Hoover Dam was dedicated",1937:"the Golden Gate Bridge opened",1939:"World War II began",1941:"Pearl Harbor was attacked",1945:"World War II ended",1947:"Jackie Robinson joined Major League Baseball",1953:"Mount Everest was first climbed",1955:"Disneyland opened",1957:"Sputnik, the first satellite, was launched",1961:"the first human traveled to space",1963:"President Kennedy was assassinated",1969:"astronauts first walked on the Moon",1981:"the first Space Shuttle launched",1989:"the Berlin Wall fell",1991:"the Soviet Union broke apart"};
+const POP = [[1700,.6],[1750,.79],[1800,.98],[1850,1.26],[1900,1.65],[1910,1.75],[1920,1.86],[1927,2],[1930,2.07],[1940,2.3],[1950,2.5],[1960,3.02],[1970,3.7],[1974,4],[1980,4.44],[1987,5],[1990,5.33],[1999,6],[2000,6.15],[2010,6.96],[2020,7.84],[2022,8],[2030,8.55]];
+function pop(y) { if (y <= POP[0][0]) return POP[0][1]; for (let i = 1; i < POP.length; i++) { const [a, p] = POP[i - 1], [b, q] = POP[i]; if (y <= b) return p + (q - p) * (y - a) / (b - a); } return POP[POP.length - 1][1]; }
+const INTERESTING = /\b(served|mission|war|soldier|army|navy|marine|immigrat|emigrat|crossed|pioneer|built|founded|invent|first|only|survived|elected|mayor|bishop|sheriff|captain|teacher|doctor|nurse|musician|sang|played|famous|known for|loved|ship|wagon|handcart|homestead|gold|rescued|award|medal|business|store|mill|farm|ranch|church|temple|prison|escaped|flood|fire)\w*/gi;
+const art = w => /^[aeiou]/i.test(w) ? "an" : "a";
+const lowerFirst = s => s && !/^[A-Z]{2}/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
+function candidates(c) {
+const out = [], F = c.facts || [];
+const pron = c.gender === "male" ? "his" : c.gender === "female" ? "her" : "their";
+for (const f of F) if (f.type === "LifeSketch" && f.value) {
+for (let s of String(f.value).replace(/\s+/g, " ").match(/[^.!?]+[.!?]+["']?|[^.!?]+$/g) || []) {
+s = s.trim(); if (s.length < 20 || s.length > 100) continue;
+const hits = (s.match(INTERESTING) || []).length, boring = /\b(was born|were born|passed away|died|buried)\b/i.test(s);
+out.push([60 + 8 * hits - (boring ? 25 : 0), s, "Life sketch on FamilySearch"]);
+}
+}
+const mil = F.find(f => f.type === "MilitaryService");
+if (mil) {
+let t = mil.value ? "Military service: " + mil.value : "Served in the military" + (mil.year ? " in " + mil.year : "") + (mil.place ? " in " + shortPlace(mil.place) : "");
+out.push([70, t.replace(/\.$/, "") + ".", "Military service record"]);
+}
+const imm = F.find(f => /^(Immigration|Emigration|Naturalization)$/.test(f.type));
+if (imm) {
+const verb = { Immigration: "Immigrated", Emigration: "Emigrated", Naturalization: "Became a citizen" }[imm.type];
+let t = verb + (imm.place ? ({ Immigration: " to ", Emigration: " from ", Naturalization: " in " })[imm.type] + shortPlace(imm.place) : "");
+if (imm.year) { t += " in " + imm.year; if (YEAR_EVENTS[imm.year]) t += ", the year " + YEAR_EVENTS[imm.year]; }
+out.push([65, t + ".", imm.type + " record"]);
+}
+const occ = [];
+for (const f of F) if (f.type === "Occupation" && f.value) { const v = f.value.trim().replace(/\.$/, ""); if (!occ.some(o => o.toLowerCase() === v.toLowerCase())) occ.push(v); }
+if (occ.length) {
+const n = occ.slice(0, 3).map(lowerFirst);
+const t = n.length === 1 ? `Worked as ${art(n[0])} ${n[0]}.` : "Worked as " + n.slice(0, -1).map(o => art(o) + " " + o).join(", ") + ` and ${art(n[n.length - 1])} ${n[n.length - 1]}.`;
+out.push([50, t, "Occupation record"]);
+}
+const by = +c.birth || null, dy = +c.death || null;
+const my = (F.find(f => f.type === "Marriage" && f.year) || {}).year;
+for (const [y, l, s] of [[by, "Born the year", 40], [my, "Married the year", 38], [dy, "Died the year", 36]])
+if (y && YEAR_EVENTS[y]) out.push([s, `${l} ${YEAR_EVENTS[y]}.`, "Historical event, " + y]);
+if (by && dy && dy - by >= 60) {
+const seen = Object.keys(YEAR_EVENTS).map(Number).filter(y => y >= by + 5 && y <= dy);
+if (seen.length >= 2) { const a = YEAR_EVENTS[seen[0]], b = YEAR_EVENTS[seen[seen.length - 1]]; if (a.length + b.length < 80) out.push([30, `In ${pron} lifetime, ${a} and ${b}.`, `Historical events, ${seen[0]} & ${seen[seen.length - 1]}`]); }
+}
+if (by && dy && dy > by) { const inc = pop(dy) - pop(by); if (inc >= .05) out.push([20, "Lifetime world population increase: " + (+inc.toFixed(1)).toString().replace(/^0\./, ".") + " billion", "World population estimates"]); }
+return out.sort((a, b) => b[0] - a[0]).filter(x => fitsLines(x[1], INFO_SIZES, INFO_W, 2));
+}
+function chooseInfo(c) {
+const cs = candidates(c);
+if (!cs.length) return ["", ""];
+const best = cs[0];
+if (tw(best[1], INFO_SIZES[0]) < INFO_W * .95)
+for (const x of cs.slice(1)) { if (x[2] === best[2]) continue; const combo = best[1].replace(/\.$/, "") + ". " + x[1]; if (wrap(combo, INFO_SIZES[0], INFO_W).length <= 2) return [combo, best[2] + "; " + x[2]]; }
+return [best[1], best[2]];
+}
+
+/* ================= turn FamilySearch data into an editable card ================= */
+const slash = p => !p ? "" : (p.given || p.surname) ? [p.given, p.surname].filter(Boolean).join(" / ") : (p.name || "");
+function prepare(r) {
+const facts = (r.facts || r.facts_raw || []).map(f => ({ type: f.type, year: f.year != null ? f.year : yearOf(f.formal) || yearOf(f.date), formal: f.formal || null, place: f.place || null, value: f.value || null }));
+const find = (...t) => facts.find(f => t.includes(f.type));
+const b = find("Birth") || find("Christening", "Baptism"), d = find("Death") || find("Burial");
+const disp = r.display || {};
+const by = r.birth_year || (b && b.year) || yearOf(disp.birthDate) || "";
+const dy = r.death_year || (d && d.year) || yearOf(disp.deathDate) || "";
+let age = r.age;
+if (age == null) {
+const bd = b && fullDate(b.formal), dd = d && fullDate(d.formal);
+if (bd && dd) age = dd[0] - bd[0] - ((dd[1] < bd[1] || (dd[1] === bd[1] && dd[2] < bd[2])) ? 1 : 0);
+else if (by && dy) age = dy - by;
+}
+const places = r.places || collectPlaces(facts, disp);
+let child = r.child, spouse = r.spouse;
+if (!child && (r.children || []).length === 1) child = r.children[0];
+if (!spouse && child && r.other_parent_of) spouse = (r.spouses || []).find(s => s.pid === r.other_parent_of[child.pid]);
+if (!spouse && (r.spouses || []).length) spouse = r.spouses[0];
+const c = {
+pid: r.pid || "", name: slash(r) || r.name || "", gender: r.gender || "unknown",
+age: age == null ? "" : String(age), birth: String(by || ""), death: String(dy || ""),
+kids: String(r.children_count != null ? r.children_count : (r.children || []).length),
+father: slash(r.father), mother: slash(r.mother),
+spouse: spouse ? spouse.name || slash(spouse) : "", child: child ? child.name || slash(child) : "",
+placesFull: places.map(shortPlace).filter((v, i, a) => v && a.indexOf(v) === i).join(" > "),
+placesRegion: places.map(regionOf).filter((v, i, a) => v && a.indexOf(v) === i).join(" > "),
+photo: r.photo_data || null, facts,
+};
+c.places = c.placesFull;
+const ideas = candidates(c);
+if (r.info) { c.info = r.info; c.infoSource = r.info_source || ""; } else [c.info, c.infoSource] = chooseInfo(c);
+c.ideas = ideas.map(x => [x[1], x[2]]);
+return c;
+}
+const splitName = s => { s = String(s || "").trim(); if (s.includes("/")) { const [g, ...rest] = s.split("/"); return [g.trim(), rest.join(" ").trim()]; } const w = s.split(/\s+/); const sn = w.length > 1 ? w.pop() : ""; return [w.join(" "), sn]; };
+const plain = s => String(s || "").replace(/\s*\/\s*/g, " ").replace(/\s+/g, " ").trim();
+
+/* ================= photos ================= */
+const imgCache = new Map();
+function loadImg(src) {
+if (!imgCache.has(src)) imgCache.set(src, new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }));
+return imgCache.get(src);
+}
+const PW = 683, PHH = 450, photoCache = new Map();
+function fitDraw(ctx, img, w, h, cx = .5, cy = .3) {
+const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, ta = w / h;
+let sw = iw, sh = ih;
+if (iw / ih > ta) sw = ih * ta; else sh = iw / ta;
+ctx.drawImage(img, (iw - sw) * cx, (ih - sh) * cy, sw, sh, 0, 0, w, h);
+}
+async function photoFor(c, color) {
+const key = (c.photo || "ph:" + (c.gender === "female" ? "f" : "m")) + (color ? "c" : "g");
+if (photoCache.has(key)) return photoCache.get(key);
+const cv = document.createElement("canvas"); cv.width = PW; cv.height = PHH;
+const x = cv.getContext("2d"); x.imageSmoothingQuality = "high";
+let img = c.photo ? await loadImg(c.photo) : null;
+if (!img) { const ph = await loadImg(PH[c.gender === "female" ? "female" : "male"]); fitDraw(x, ph, PW, PHH, .5, .5); }
+else {
+const g = document.createElement("canvas"); g.width = img.naturalWidth; g.height = img.naturalHeight;
+const gx = g.getContext("2d"); gx.drawImage(img, 0, 0);
+if (!color) {
+const d = gx.getImageData(0, 0, g.width, g.height), a = d.data, hist = new Uint32Array(256);
+for (let i = 0; i < a.length; i += 4) { const l = Math.round(.299 * a[i] + .587 * a[i + 1] + .114 * a[i + 2]); a[i] = l; hist[l]++; }
+const n = a.length / 4; let lo = 0, hi = 255, acc = 0;
+for (; lo < 255; lo++) { acc += hist[lo]; if (acc > n * .01) break; }
+acc = 0; for (; hi > 0; hi--) { acc += hist[hi]; if (acc > n * .01) break; }
+const sc = hi > lo ? 255 / (hi - lo) : 1;
+for (let i = 0; i < a.length; i += 4) { const v = Math.max(0, Math.min(255, (a[i] - lo) * sc)); a[i] = a[i + 1] = a[i + 2] = v; }
+gx.putImageData(d, 0, 0);
+}
+if (g.width / g.height >= (PW / PHH) * .85) fitDraw(x, g, PW, PHH);
+else {
+const s = document.createElement("canvas"); s.width = 40; s.height = 27;
+const sx = s.getContext("2d"); sx.imageSmoothingQuality = "high"; fitDraw(sx, g, 40, 27, .5, .35);
+x.drawImage(s, 0, 0, PW, PHH); x.fillStyle = "rgba(255,255,255,.35)"; x.fillRect(0, 0, PW, PHH);
+const fw = Math.round(g.width * PHH / g.height);
+x.drawImage(g, (PW - fw) / 2, 0, fw, PHH);
+}
+}
+photoCache.set(key, cv);
+return cv;
+}
+
+/* ================= drawing surfaces ================= */
+class CanvasCV {
+constructor(ctx, k, dx = 0, dy = 0) { Object.assign(this, { x: ctx, k, dx, dy }); }
+X(v) { return (v + this.dx) * this.k; } Y(v) { return (v + this.dy) * this.k; }
+text(x, y, t, size, o = {}) { const c = this.x; c.font = (o.italic ? "italic " : "") + size * this.k + "px Roboto"; c.fillStyle = o.fill || INK; c.textAlign = { l: "left", m: "center", r: "right" }[(o.anchor || "l")[0]]; c.textBaseline = "alphabetic"; c.fillText(t, this.X(x), this.Y(y)); }
+line(pts, color, w) { const c = this.x; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(this.X(x), this.Y(y)) : c.moveTo(this.X(x), this.Y(y))); c.strokeStyle = color; c.lineWidth = Math.max(1, w * this.k); c.lineJoin = "round"; c.stroke(); }
+rect([x0, y0, x1, y1], color, w, r = 0) { const c = this.x, a = this.X(x0), b = this.Y(y0), e = this.X(x1), f = this.Y(y1), rr = r * this.k; c.beginPath(); c.moveTo(a + rr, b); c.arcTo(e, b, e, f, rr); c.arcTo(e, f, a, f, rr); c.arcTo(a, f, a, b, rr); c.arcTo(a, b, e, b, rr); c.closePath(); c.strokeStyle = color; c.lineWidth = Math.max(1, w * this.k); c.stroke(); }
+image(cv, [x0, y0, x1, y1]) { this.x.imageSmoothingQuality = "high"; this.x.drawImage(cv, this.X(x0), this.Y(y0), (x1 - x0) * this.k, (y1 - y0) * this.k); }
+}
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+class SvgCV {
+constructor() { this.p = []; }
+id(n) { return n ? ` id="${esc(n)}"` : ""; }
+text(x, y, t, size, o = {}) { this.p.push(`<text${this.id(o.name || t.slice(0, 40))} x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-family="Roboto" font-size="${size.toFixed(2)}"${o.italic ? ' font-style="italic"' : ""} text-anchor="${{ l: "start", m: "middle", r: "end" }[(o.anchor || "l")[0]]}" fill="${o.fill || INK}">${esc(t)}</text>`); }
+line(pts, color, w, name) { this.p.push(`<polyline${this.id(name)} points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="${color}" stroke-width="${w}"/>`); }
+rect([x0, y0, x1, y1], color, w, r = 0, name) { this.p.push(`<rect${this.id(name)} x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}"${r ? ` rx="${r}"` : ""} fill="none" stroke="${color}" stroke-width="${w}"/>`); }
+image(cv, [x0, y0, x1, y1]) { this.p.push(`<image id="Photo" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" preserveAspectRatio="none" xlink:href="${cv.toDataURL("image/jpeg", .9)}"/>`); }
+group(name, dx, dy) { return `<g${this.id(name)} transform="translate(${dx} ${dy})"><rect id="Background" width="${CW}" height="${CH}" fill="#ffffff"/>${this.p.join("")}</g>`; }
+}
+
+/* ================= the card designs (match the hand-made Figma cards) ================= */
+function drawFront(c, cv, photo) {
+cv.rect([.5, .5, CW - .5, CH - .5], OUTLINE, .8, 10, "Card Outline");
+let ageLeft = 191;
+if (String(c.age).trim() !== "") {
+cv.text(191, 20.5, "yrs", 5.2, { fill: LABEL, anchor: "rs", name: "yrs" });
+const x = 191 - tw("yrs", 5.2) - .6, a = String(c.age).trim();
+cv.text(x, 20.5, a, 10.5, { anchor: "rs", name: "Age" });
+ageLeft = x - tw(a, 10.5);
+}
+let name = plain(c.name); const room = ageLeft - 13;
+let sz = fitSize(name, room, 10.5, 7.5);
+if (tw(name, sz) > room) { const [g, s] = splitName(c.name); if (g && s) name = g.split(" ")[0] + " " + s; sz = fitSize(name, room, 10.5, 5); }
+cv.text(9, 20.5, name, sz, { name: "Name" });
+cv.image(photo, PHOTO_IN);
+cv.rect(PHOTO_BOX, FRAME, .7, 0, "Photo Frame");
+cv.text(11, 174, "Information:", 7.4, { fill: LABEL, italic: true, name: "Information label" });
+if (c.info) { const [s, l] = fitBlock(c.info, INFO_SIZES.map(x => [x, 2]), INFO_W); l.forEach((t, i) => cv.text(11, 188 + i * s * 1.3, t, s, { name: "Information line " + (i + 1) })); }
+cv.text(11, 218, "Locations:", 7.4, { fill: LABEL, italic: true, name: "Locations label" });
+if (c.places) {
+const opts = [[8.8, 2], [8, 2], [7.2, 3]];
+let chosen = null;
+const tries = c.places === c.placesFull && c.placesRegion ? [c.places, c.placesRegion] : [c.places];
+for (const t of tries) { for (const [s, n] of opts) { const l = wrap(t, s, PLACE_W); if (l.length <= n) { chosen = [s, l]; break; } } if (chosen) break; }
+if (!chosen) chosen = fitBlock(tries[tries.length - 1], opts, PLACE_W);
+const [s, l] = chosen, top = l.length <= 2 ? 232 : 230;
+l.forEach((t, i) => cv.text(11, top + i * s * 1.3, t, s, { name: "Locations line " + (i + 1) }));
+}
+cv.line([[9, 253], [191, 253]], FRAME, .7, "Divider");
+if (String(c.kids).trim() !== "") cv.text(9, 268, "Number of Children: " + String(c.kids).trim(), 8.8, { name: "Number of Children" });
+const span = c.death ? `${c.birth || "?"} - ${c.death}` : c.birth ? `${c.birth} -` : "";
+if (span) cv.text(191, 268, span, 8.8, { anchor: "rs", name: "Years" });
+}
+function drawBack(c, cv) {
+for (const [p, cx, lab] of [[c.father, 54, "Father"], [c.mother, 144, "Mother"]]) {
+const [g, s] = splitName(p);
+if (g) cv.text(cx, 28, g, fitSize(g, 86, 8.6, 6), { anchor: "ms", name: lab + " given" });
+if (s) cv.text(cx, 44.5, s, fitSize(s, 86, 10.6, 7), { anchor: "ms", name: lab + " surname" });
+}
+cv.line([[54, 54], [54, 78], [144, 78], [144, 54]], RULE, .75, "Parents bracket");
+cv.line([[98, 78], [98, 108]], RULE, .75, "Parents stem");
+const [g, s] = splitName(c.name);
+let sz = 15.2; while (sz > 9 && Math.max(tw(g, sz), tw(s, sz)) > 134) sz -= .25;
+if (g && s) { cv.text(68, 132, g, sz, { anchor: "ms", name: "Given names" }); cv.text(68, 132 + sz * 1.38, s, sz, { anchor: "ms", name: "Surname" }); }
+else cv.text(68, 142, g || s, sz, { anchor: "ms", name: "Name" });
+const words = plain(c.spouse).split(" ").filter(Boolean);
+if (words.length) {
+let ss = 7.6; while (ss > 5.5 && Math.max(...words.map(w => tw(w, ss))) > 42) ss -= .2;
+const lh = ss * 1.6, top = 140 - (words.length - 1) * lh / 2 + ss * .35;
+words.forEach((w, i) => cv.text(165, top + i * lh, w, ss, { fill: GREY, anchor: "ms", name: "Spouse " + (i + 1) }));
+}
+cv.line([[71, 167], [71, 199], [166, 199], [166, 167]], RULE, .75, "Couple bracket");
+const ch = plain(c.child);
+if (ch) { cv.line([[101, 199], [101, 238]], RULE, .75, "Child stem"); cv.text(100, 258, ch, fitSize(ch, 180, 8.6, 6), { anchor: "ms", name: "Child" }); }
+}
+
+/* ================= sheets ================= */
+const pageOf = (list, p) => list.slice(p * 9, p * 9 + 9);
+async function drawSheet(ctx, cards, side, k, color) {
+ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, PAGE_W * k, PAGE_H * k);
+for (let i = 0; i < cards.length; i++) {
+const r = Math.floor(i / 3), col = i % 3, c2 = side === "back" ? 2 - col : col;
+const cv = new CanvasCV(ctx, k, OX + c2 * CW, OY + r * CH);
+if (side === "front") drawFront(cards[i], cv, await photoFor(cards[i], color)); else drawBack(cards[i], cv);
+}
+}
+async function sheetSVG(cards, side, color) {
+const g = [];
+for (let i = 0; i < cards.length; i++) {
+const r = Math.floor(i / 3), col = i % 3, c2 = side === "back" ? 2 - col : col, s = new SvgCV();
+if (side === "front") drawFront(cards[i], s, await photoFor(cards[i], color)); else drawBack(cards[i], s);
+g.push(s.group(plain(cards[i].name) + " - " + side, c2 * CW, r * CH));
+}
+return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${3 * CW}" height="${3 * CH}" viewBox="0 0 ${3 * CW} ${3 * CH}"><rect id="Page background" width="${3 * CW}" height="${3 * CH}" fill="#ffffff"/>${g.join("")}</svg>`;
+}
+
+/* ================= files: PDF + ZIP writers ================= */
+const enc = new TextEncoder();
+function concat(chunks) { let n = 0; for (const c of chunks) n += c.length; const o = new Uint8Array(n); let p = 0; for (const c of chunks) { o.set(c, p); p += c.length; } return o; }
+function makePDF(jpegs, wpx, hpx) {
+const objs = [], pageIds = [];
+const add = parts => { objs.push(parts); return objs.length; };
+const catalog = add(null), pages = add(null);
+for (const j of jpegs) {
+const img = add([enc.encode(`<< /Type /XObject /Subtype /Image /Width ${wpx} /Height ${hpx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.length} >>\nstream\n`), j, enc.encode("\nendstream")]);
+const cs = "q 612 0 0 792 0 0 cm /Im0 Do Q";
+const content = add([enc.encode(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`)]);
+pageIds.push(add([enc.encode(`<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 ${img} 0 R >> >> /Contents ${content} 0 R >>`)]));
+}
+objs[catalog - 1] = [enc.encode(`<< /Type /Catalog /Pages ${pages} 0 R >>`)];
+objs[pages - 1] = [enc.encode(`<< /Type /Pages /Kids [${pageIds.map(i => i + " 0 R").join(" ")}] /Count ${pageIds.length} >>`)];
+const out = [enc.encode("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n")], offs = []; let pos = out[0].length;
+objs.forEach((parts, i) => { offs.push(pos); const head = enc.encode(`${i + 1} 0 obj\n`), tail = enc.encode("\nendobj\n"); for (const c of [head, ...parts, tail]) { out.push(c); pos += c.length; } });
+let x = `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, "0") + " 00000 n \n").join("");
+x += `trailer\n<< /Size ${objs.length + 1} /Root ${catalog} 0 R >>\nstartxref\n${pos}\n%%EOF\n`;
+out.push(enc.encode(x));
+return new Blob(out, { type: "application/pdf" });
+}
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function makeZip(files) {
+const parts = [], central = []; let off = 0;
+const u16 = v => [v & 255, (v >> 8) & 255], u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
+for (const f of files) {
+const name = enc.encode(f.name), data = f.data, crc = crc32(data);
+const head = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0)]);
+parts.push(head, name, data);
+central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), name);
+off += head.length + name.length + data.length;
+}
+const cd = concat(central);
+const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cd.length), ...u32(off), ...u16(0)]);
+return new Blob([...parts, cd, end], { type: "application/zip" });
+}
+const toBytes = async blob => new Uint8Array(await blob.arrayBuffer());
+const canvasBlob = (cv, type, q) => new Promise(ok => cv.toBlob(ok, type, q));
+
+/* ================= state + UI ================= */
+const $ = id => document.getElementById(id);
+let cards = [], side = "front", page = 0, isSample = false, undoStack = null, color = false;
+const STORE = "gen-cards-v1";
+function persist() { try { localStorage.setItem(STORE, JSON.stringify({ cards, isSample })); } catch (e) { } }
+function restore() { try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && s.cards && s.cards.length) return s; } catch (e) { } return null; }
+
+const sheet = $("sheet"), sctx = sheet.getContext("2d"), PREV_K = 1.2;
+let drawing = null, again = false;
+async function redraw() {
+if (drawing) { again = true; return; }
+drawing = true;
+const n = Math.max(1, Math.ceil(cards.length / 9)); if (page >= n) page = n - 1;
+sheet.width = PAGE_W * PREV_K; sheet.height = PAGE_H * PREV_K;
+await drawSheet(sctx, pageOf(cards, page), side, PREV_K, color);
+drawing = false;
+if (again) { again = false; redraw(); }
+}
+let timer = 0; const soon = () => { clearTimeout(timer); timer = setTimeout(() => { redraw(); persist(); }, 220); };
+
+function renderPages() {
+const n = Math.ceil(cards.length / 9), box = $("pages"); box.textContent = "";
+if (n < 2) return;
+for (let i = 0; i < n; i++) { const b = document.createElement("button"); b.className = "tab"; b.textContent = "Page " + (i + 1); b.setAttribute("aria-pressed", i === page); b.onclick = () => { page = i; renderPages(); redraw(); }; box.append(b); }
+}
+const FIELDS = [
+["name", "Name (first names / surname)", ""], ["age", "Age", "s2"], ["birth", "Born", "s2"], ["death", "Died", "s2"],
+["info", "Information", "", "area"], ["places", "Locations", "", "area"], ["kids", "Children", "s2"], ["gender", "Drawing if no photo", "s2", "sel"],
+["photo", "Photo", "s2", "photo"], ["father", "Father", "s3"], ["mother", "Mother", "s3"], ["spouse", "Spouse", "s3"], ["child", "Child (your line)", "s3"],
+];
+function renderList(openIdx = -1) {
+const box = $("cards"); box.textContent = "";
+$("sampleTag").hidden = !isSample;
+if (!cards.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = "No cards yet. Drop a Gen Cards file above."; box.append(e); return; }
+cards.forEach((c, i) => {
+const d = document.createElement("details"); d.className = "card"; d.id = "card-" + i; if (i === openIdx) d.open = true;
+const sm = document.createElement("summary");
+const num = Object.assign(document.createElement("span"), { className: "num", textContent: i + 1 });
+const nm = Object.assign(document.createElement("span"), { className: "nm", textContent: plain(c.name) || "Unnamed" });
+const yr = Object.assign(document.createElement("span"), { className: "yrs", textContent: [c.birth, c.death].filter(Boolean).join("–") });
+const mk = (t, lab, fn) => { const b = document.createElement("button"); b.className = "ic"; b.type = "button"; b.textContent = t; b.setAttribute("aria-label", lab); b.onclick = e => { e.preventDefault(); fn(); }; return b; };
+sm.append(num, nm, yr,
+mk("↑", "Move up", () => { if (i) { [cards[i - 1], cards[i]] = [cards[i], cards[i - 1]]; changed(i - 1); } }),
+mk("↓", "Move down", () => { if (i < cards.length - 1) { [cards[i + 1], cards[i]] = [cards[i], cards[i + 1]]; changed(i + 1); } }),
+mk("✕", "Remove card", () => { undoStack = JSON.stringify(cards); cards.splice(i, 1); changed(-1); showUndo("Card removed."); }));
+d.append(sm);
+const fl = document.createElement("div"); fl.className = "fields";
+for (const [key, label, span, kind] of FIELDS) {
+const w = document.createElement("label"); w.className = "f " + span;
+w.append(Object.assign(document.createElement("span"), { textContent: label }));
+let inp;
+if (kind === "area") { inp = document.createElement("textarea"); inp.rows = key === "info" ? 2 : 2; }
+else if (kind === "sel") { inp = document.createElement("select"); for (const [v, t] of [["male", "Man"], ["female", "Woman"]]) inp.append(new Option(t, v)); }
+else if (kind === "photo") {
+const row = document.createElement("div"); row.className = "row";
+const up = document.createElement("input"); up.type = "file"; up.accept = "image/*"; up.hidden = true;
+const pick = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: c.photo ? "Change" : "Add" });
+const rm = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "Drawing" });
+rm.hidden = !c.photo;
+pick.onclick = () => up.click();
+rm.onclick = () => { c.photo = null; changed(i); };
+up.onchange = () => { const f = up.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { c.photo = r.result; changed(i); }; r.readAsDataURL(f); };
+row.append(pick, rm, up); w.append(row); fl.append(w); continue;
+} else { inp = document.createElement("input"); if (["age", "birth", "death", "kids"].includes(key)) inp.inputMode = "numeric"; }
+inp.value = key === "gender" ? (c.gender === "female" ? "female" : "male") : (c[key] || "");
+inp.oninput = inp.onchange = () => { c[key] = inp.value; if (key === "places") c.placesEdited = true; if (key === "name") nm.textContent = plain(inp.value); if (key === "birth" || key === "death") yr.textContent = [c.birth, c.death].filter(Boolean).join("–"); soon(); };
+w.append(inp);
+if (key === "info") {
+const src = Object.assign(document.createElement("span"), { className: "src", textContent: c.infoSource ? "From: " + c.infoSource + ". Please double-check." : "" });
+w.append(src);
+if ((c.ideas || []).length > 1) {
+const sel = document.createElement("select"); sel.append(new Option("Other ideas from the records…", ""));
+for (const [t, s] of c.ideas) sel.append(new Option(t, t));
+sel.onchange = () => { if (!sel.value) return; const hit = c.ideas.find(x => x[0] === sel.value); c.info = inp.value = sel.value; c.infoSource = hit ? hit[1] : ""; src.textContent = "From: " + c.infoSource + ". Please double-check."; sel.value = ""; soon(); };
+w.append(sel);
+}
+}
+fl.append(w);
+}
+d.append(fl); box.append(d);
+});
+}
+function changed(openIdx) { isSample = false; photoCache.clear(); renderList(openIdx); renderPages(); redraw(); persist(); }
+function showUndo(msg) { $("undo").hidden = false; $("undo").textContent = "Undo"; $("listSub").textContent = msg; }
+$("undo").onclick = () => { if (!undoStack) return; cards = JSON.parse(undoStack); undoStack = null; $("undo").hidden = true; changed(-1); };
+
+for (const [id, s] of [["tFront", "front"], ["tBack", "back"]]) $(id).onclick = () => { side = s; $("tFront").setAttribute("aria-pressed", s === "front"); $("tBack").setAttribute("aria-pressed", s === "back"); redraw(); };
+sheet.onclick = e => {
+const r = sheet.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * PAGE_W - OX, y = (e.clientY - r.top) / r.height * PAGE_H - OY;
+if (x < 0 || y < 0 || x >= 3 * CW || y >= 3 * CH) return;
+let col = Math.floor(x / CW); if (side === "back") col = 2 - col;
+const i = page * 9 + Math.floor(y / CH) * 3 + col;
+if (i < cards.length) { document.querySelectorAll("details.card").forEach((d, j) => d.open = j === i); $("card-" + i).scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+};
+
+/* ---- loading files ---- */
+async function loadText(text) {
+let j; try { j = JSON.parse(text); } catch (e) { throw new Error("That file isn't a Gen Cards file."); }
+let list;
+if (j && j.genCards === 2 && Array.isArray(j.cards)) list = j.cards;
+else if (j && Array.isArray(j.cards)) list = j.cards.map(prepare);
+else if (Array.isArray(j)) list = j.map(prepare);
+else throw new Error("That file isn't a Gen Cards file.");
+if (!list.length) throw new Error("That file has no cards in it.");
+if (cards.length && !isSample) undoStack = JSON.stringify(cards);
+cards = list; isSample = false; page = 0; changed(-1);
+$("loadMsg").textContent = `Loaded ${list.length} card${list.length > 1 ? "s" : ""}. Check each Information line before printing.`;
+if (undoStack) showUndo("Replaced your earlier cards.");
+}
+async function loadFile(f) { try { await loadText(await f.text()); } catch (e) { $("loadMsg").textContent = e.message; } }
+$("file").onchange = e => { if (e.target.files[0]) loadFile(e.target.files[0]); e.target.value = ""; };
+let depth = 0;
+addEventListener("dragenter", e => { e.preventDefault(); depth++; document.body.classList.add("dragging"); });
+addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; document.body.classList.remove("dragging"); } });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); depth = 0; document.body.classList.remove("dragging"); const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+
+/* ---- bookmark ---- */
+$("bm").onclick = e => { e.preventDefault(); $("copyMsg").textContent = "Drag it to the bookmarks bar instead of clicking."; };
+$("copyBm").onclick = async () => { try { await navigator.clipboard.writeText(BOOKMARKLET); $("copyMsg").textContent = "Copied."; } catch (e) { $("copyMsg").textContent = "Couldn't copy here: drag the green button instead."; } };
+
+/* ---- downloads ---- */
+let dl = null;
+const stampNow = () => { const d = new Date(), z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; };
+const firstNames = list => list.map(c => (splitName(c.name)[0] || plain(c.name)).split(" ")[0].toLowerCase().replace(/[^a-z0-9]+/g, "")).filter(Boolean).join("-").slice(0, 60) || "cards";
+async function save(name, blob) {
+const msg = $("dlMsg");
+if (dl) { try { await dl.save({ filename: name, data: blob }); msg.textContent = "Saved " + name + "."; } catch (e) { msg.textContent = e && e.code === "declined" ? "Download cancelled." : "Couldn't save the file here (" + (e && e.code || "error") + "). Try opening this page in a browser on a computer."; } return; }
+if (!window.claude) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); msg.textContent = "Saved " + name + "."; return; }
+msg.textContent = "Downloads aren't available in this view. Open the page on claude.ai in a browser.";
+}
+async function exportPages() {
+const k = EXPORT_K, out = [];
+for (let p = 0; p < Math.ceil(cards.length / 9); p++) {
+const list = pageOf(cards, p), sheets = {};
+for (const s of ["front", "back"]) { const cv = document.createElement("canvas"); cv.width = PAGE_W * k; cv.height = PAGE_H * k; await drawSheet(cv.getContext("2d"), list, s, k, color); sheets[s] = cv; }
+out.push({ list, ...sheets });
+}
+return out;
+}
+async function busy(btn, fn) { const all = document.querySelectorAll(".dl .btn"); all.forEach(b => b.disabled = true); const t = btn.textContent; btn.textContent = "Working…"; try { await fn(); } catch (e) { $("dlMsg").textContent = "Something went wrong: " + e.message; } btn.textContent = t; all.forEach(b => b.disabled = false); }
+const saveData = () => new Blob([JSON.stringify({ genCards: 2, saved: new Date().toString(), cards }, null, 1)], { type: "application/json" });
+$("dlPdf").onclick = () => busy($("dlPdf"), async () => {
+if (!cards.length) return; const stamp = stampNow(), pages = await exportPages(), jpgs = [];
+for (const p of pages) for (const s of ["front", "back"]) jpgs.push(await toBytes(await canvasBlob(p[s], "image/jpeg", .93)));
+await save(`${stamp}-${firstNames(cards)}-duplex.pdf`, makePDF(jpgs, PAGE_W * EXPORT_K, PAGE_H * EXPORT_K));
+});
+$("dlJson").onclick = () => busy($("dlJson"), async () => { await save(`${stampNow()}-${firstNames(cards)}-edits.json`, saveData()); });
+$("dlZip").onclick = () => busy($("dlZip"), async () => {
+if (!cards.length) return; const stamp = stampNow(), pages = await exportPages(), files = [], jpgs = [];
+for (let i = 0; i < pages.length; i++) {
+const p = pages[i], base = `${stamp}-${firstNames(p.list)}-${i + 1}`;
+files.push({ name: base + "a.png", data: await toBytes(await canvasBlob(p.front, "image/png")) });
+files.push({ name: base + "b.png", data: await toBytes(await canvasBlob(p.back, "image/png")) });
+files.push({ name: "figma/" + base + "a.svg", data: enc.encode(await sheetSVG(p.list, "front", color)) });
+files.push({ name: "figma/" + base + "b.svg", data: enc.encode(await sheetSVG(p.list, "back", color)) });
+for (const s of ["front", "back"]) jpgs.push(await toBytes(await canvasBlob(p[s], "image/jpeg", .93)));
+}
+files.push({ name: `${stamp}-${firstNames(cards)}-duplex.pdf`, data: await toBytes(makePDF(jpgs, PAGE_W * EXPORT_K, PAGE_H * EXPORT_K)) });
+files.push({ name: `${stamp}-${firstNames(cards)}-edits.json`, data: await toBytes(saveData()) });
+await save(`${stamp}-${firstNames(cards)}-gen-cards.zip`, makeZip(files));
+});
+
+/* ---- start ---- */
+(async () => {
+try { await Promise.all([document.fonts.load("400 10px Roboto"), document.fonts.load("italic 400 10px Roboto")]); } catch (e) { }
+try {
+const src = await (await fetch("bookmarklet.txt")).text();
+BOOKMARKLET = "javascript:" + encodeURIComponent(src.replace("__GEN_CARDS_URL__", location.origin + location.pathname));
+$("bm").href = BOOKMARKLET;
+} catch (e) { $("copyMsg").textContent = "Couldn't load the bookmark. Reload the page."; }
+const s = restore();
+if (s) { cards = s.cards; isSample = !!s.isSample; } else { cards = SAMPLE.map(prepare); isSample = true; }
+renderList(-1); renderPages(); redraw();
+if (window.claude && window.claude.use) { try { dl = await window.claude.use("downloads"); } catch (e) { dl = null; } }
+})();
+window.__gc = { get cards() { return cards; }, loadText };
+}
+</script>
+</body>
+</html>
